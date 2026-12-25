@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>FIXMATE — Root Cause Analysis</title>
+  <style>
+    :root {
+      --bg: #0B0F17;
+      --surface: #101622;
+      --surface-2: #0D121C;
+      --border: #1E293B;
+      --amber: #F59E0B;
+      --amber-hover: #D97706;
+      --jade: #10B981;
+      --red: #EF4444;
+      --sky: #38BDF8;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: rgba(11, 15, 23, 0.96);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      font-size: 18px;
+      letter-spacing: 1.2px;
+      font-weight: 800;
+    }
+    .brand h1 span { color: var(--amber); }
+    .brand small { color: var(--muted); font-size: 12px; display: block; margin-top: 2px; }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--amber); background: #162033; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: #0B0F17;
+      font-weight: 700;
+    }
+    .btn.primary:hover:not(:disabled) {
+      background: var(--amber-hover);
+      border-color: var(--amber-hover);
+      color: #0B0F17;
+    }
+    .btn.jade {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #34D399;
+    }
+    .btn.jade:hover:not(:disabled) { background: rgba(16, 185, 129, 0.24); }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      padding: 16px 24px 0;
+    }
+    @media (max-width: 760px) {
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+    .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+    .kpi .val { font-size: 22px; font-weight: 700; margin-top: 2px; font-family: Consolas, monospace; color: var(--text); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      padding: 18px 24px 32px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      min-width: 0;
+    }
+    .panel h2 {
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--amber);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      width: 100%;
+    }
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--amber); }
+
+    .inc-item {
+      padding: 11px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .inc-item:hover, .inc-item.active {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .inc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .inc-id { font-family: Consolas, monospace; font-weight: 700; font-size: 12px; color: var(--amber); }
+    .pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .pill.CRITICAL, .pill.HIGH { background: rgba(239, 68, 68, 0.16); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .pill.MEDIUM { background: rgba(245, 158, 11, 0.16); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .pill.LOW { background: rgba(16, 185, 129, 0.16); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .pill.status { background: rgba(56, 189, 248, 0.14); color: #7DD3FC; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .pill.verified { background: rgba(16, 185, 129, 0.2); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.5); }
+
+    .hero-rca {
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(16, 22, 34, 0.98));
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .hero-kicker {
+      font-size: 11px;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: var(--amber);
+      font-weight: 700;
+    }
+    .hero-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin: 6px 0 8px;
+      color: var(--text);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 1100px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .section-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px;
+      min-width: 0;
+    }
+    .section-card h3 {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--amber);
+      margin-bottom: 10px;
+    }
+    ul.clean { list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+    ul.clean li { padding-left: 14px; position: relative; color: #E2E8F0; }
+    ul.clean li::before { content: "•"; position: absolute; left: 0; color: var(--amber); font-weight: bold; }
+    ul.clean.warn li::before { color: var(--red); }
+    ul.clean.info li::before { color: var(--sky); }
+
+    .timeline { display: flex; flex-direction: column; gap: 8px; }
+    .tl-row {
+      display: grid;
+      grid-template-columns: 150px 125px 1fr;
+      gap: 10px;
+      padding: 9px 11px;
+      background: var(--bg);
+      border-left: 3px solid var(--amber);
+      border-radius: 6px;
+      font-size: 12.5px;
+      align-items: center;
+    }
+    .tl-ts { font-family: Consolas, monospace; color: var(--muted); font-size: 11px; }
+    .tl-comp { font-family: Consolas, monospace; color: var(--sky); font-weight: 700; font-size: 12px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #FECACA;
+    }
+    .score-bars {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    @media (max-width: 720px) {
+      .score-bars { grid-template-columns: repeat(2, 1fr); }
+    }
+    .score-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .score-box .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .score-box .v { font-family: Consolas, monospace; font-size: 15px; font-weight: 700; margin-top: 2px; }
+
+    .cand-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+    svg.graph-svg {
+      width: 100%;
+      height: 200px;
+      background: var(--bg);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .notice {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-top: 10px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--amber);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      z-index: 50;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      max-width: 440px;
+    }
+    .toast.err { border-color: var(--red); color: #FCA5A5; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>FIX<span>MATE</span> &mdash; Root Cause Analysis</h1>
+      <small>Evidence Collection &bull; Incident Correlation &bull; Dependency Ranking &bull; AI Explanation</small>
+    </div>
+    <div class="toolbar">
+      <a href="/" class="btn">&larr; Back to War Room</a>
+      <button class="btn primary" id="runLiveScanBtn" onclick="runFullLiveScan()">&#9889; Run Live RCA Scan</button>
+    </div>
+  </header>
+
+  <section class="kpi-strip">
+    <div class="kpi"><div class="label">RCA Incidents</div><div class="val" id="kpiIncidents" style="color:var(--amber);">0</div></div>
+    <div class="kpi"><div class="label">Collected Events</div><div class="val" id="kpiEvents">0</div></div>
+    <div class="kpi"><div class="label">Detected Anomalies</div><div class="val" id="kpiAnomalies">0</div></div>
+    <div class="kpi"><div class="label">Graph Components</div><div class="val" id="kpiComponents">0</div></div>
+  </section>
+
+  <main class="layout">
+    <!-- Left Column: Incidents + Memory Search + Anomalies -->
+    <aside style="display:flex;flex-direction:column;gap:16px;min-width:0;">
+      <div class="panel">
+        <h2>Incidents <span id="incCount" style="color:var(--muted);font-size:11px;">0</span></h2>
+        <div class="search-row">
+          <input type="text" id="memoryQueryInput" class="search-input"
+            placeholder="Search RCA memory..."
+            onkeydown="if(event.key==='Enter') searchRcaMemory()" />
+          <button class="btn" id="searchMemBtn" onclick="searchRcaMemory()">Find</button>
+        </div>
+        <div id="memorySearchResult" style="margin-bottom:10px;font-size:12px;display:none;"></div>
+        <div id="incidentList">
+          <p style="font-size:12.5px;color:var(--muted);">No RCA incidents yet. Click <b>Run Live RCA Scan</b> above.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Telemetry &amp; Anomalies</h2>
+        <svg id="anomalyChart" class="graph-svg" style="height:125px;" viewBox="0 0 320 125"></svg>
+        <div id="anomalyList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:#CBD5E1;"></div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Focused Incident Root Cause Report -->
+    <section class="panel" id="reportContainer">
+      <div style="padding:40px 20px;text-align:center;color:var(--muted);">
+        <h2 style="justify-content:center;font-size:15px;margin-bottom:8px;">Evidence-Based Root Cause Analysis</h2>
+        <p style="max-width:520px;margin:0 auto 18px;font-size:13.5px;">
+          Select an incident on the left or run a live system scan to collect real Windows telemetry, correlate faults, and rank root causes.
+        </p>
+        <button class="btn primary" onclick="runFullLiveScan()">&#9889; Run Live RCA Scan</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || "";
+    let activeIncidentId = null;
+
+    function toast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast" + (isError ? " err" : "");
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 4200);
+    }
+
+    async function api(url, opts = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json", "X-CSRF-Token": CSRF }, opts.headers || {});
+      const res = await fetch(url, { ...opts, headers });
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (e) {
+        throw new Error(`HTTP ${res.status} (non-JSON response)`);
+      }
+      if (!res.ok || data.success === false) {
+        throw new Error(data.error || data.message || `Request failed (HTTP ${res.status})`);
+      }
+      return data;
+    }
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    async function refreshOverview() {
+      try {
+        const data = await api("/api/rca/overview", { method: "GET" });
+        document.getElementById("kpiEvents").textContent = data.counts.system_events ?? 0;
+        document.getElementById("kpiIncidents").textContent = data.counts.incidents ?? 0;
+        document.getElementById("kpiAnomalies").textContent = data.counts.anomalies ?? 0;
+        document.getElementById("kpiComponents").textContent = data.counts.components ?? 0;
+      } catch (e) {
+        toast("Overview refresh failed: " + e.message, true);
+      }
+    }
+
+    async function runFullLiveScan() {
+      const btn = document.getElementById("runLiveScanBtn");
+      const orig = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = "Scanning system...";
+      try {
+        toast("Collecting live evidence and correlating incidents...");
+        const col = await api("/api/rca/collect", { method: "POST", body: JSON.stringify({}) });
+        const corr = await api("/api/rca/correlate", { method: "POST", body: JSON.stringify({ window_seconds: 30 }) });
+        await refreshOverview();
+        await refreshAnomalies();
+        await refreshIncidents(true);
+        if (corr.incidents && corr.incidents.length) {
+          await loadReport(corr.incidents[0].incident_id);
+        }
+        const cpu = col.telemetry ? `${col.telemetry.cpu_percent}%` : "-";
+        const ram = col.telemetry ? `${col.telemetry.memory_percent}%` : "-";
+        toast(`Scan complete: ${col.collected_count || 0} event(s), ${corr.count || 0} incident(s) (CPU ${cpu}, RAM ${ram}).`);
+      } catch (e) {
+        toast("Live RCA Scan failed: " + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = orig;
+      }
+    }
+
+    async function searchRcaMemory() {
+      const q = (document.getElementById("memoryQueryInput").value || "").trim();
+      const out = document.getElementById("memorySearchResult");
+      if (!q) {
+        out.style.display = "none";
+        return;
+      }
+      const btn = document.getElementById("searchMemBtn");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/rca/memory/search", { method: "POST", body: JSON.stringify({ query: q, top_k: 4 }) });
+        out.style.display = "block";
+        if (!res.matched || !(res.matching_incidents || []).length) {
+          out.innerHTML = `<div class="notice">${esc(res.summary || "No matching incident found in RCA memory.")}</div>`;
+          return;
+        }
+        out.innerHTML = (res.matching_incidents || []).map((m) => `
+          <div class="cand-card" style="cursor:pointer;border-left:3px solid var(--amber);" onclick="loadReport('${esc(m.id)}')">
+            <div style="display:flex;justify-content:space-between;gap:6px;">
+              <b>${esc(m.id)} &mdash; ${esc(m.primary_root_cause)}</b>
+              <span style="font-family:Consolas,monospace;color:#34D399;">${(Number(m.match_score) * 100).toFixed(0)}%</span>
+            </div>
+          </div>
+        `).join("");
+      } catch (e) {
+        toast("Memory search failed: " + e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function refreshIncidents(selectFirst = false) {
+      try {
+        const data = await api("/api/rca/incidents", { method: "GET" });
+        const listEl = document.getElementById("incidentList");
+        document.getElementById("incCount").textContent = data.count || 0;
+        if (!data.incidents || data.incidents.length === 0) {
+          listEl.innerHTML = '<p style="font-size:12.5px;color:var(--muted);">No RCA incidents yet. Click <b>Run Live RCA Scan</b> above.</p>';
+          return;
+        }
+        listEl.innerHTML = data.incidents.map((inc) => `
+          <div class="inc-item ${inc.incident_id === activeIncidentId ? 'active' : ''}" onclick="loadReport('${esc(inc.incident_id)}')">
+            <div class="inc-top">
+              <span class="inc-id">${esc(inc.incident_id)}</span>
+              <span class="pill ${esc(inc.severity)}">${esc(inc.severity)}</span>
+            </div>
+            <div style="font-size:13px;font-weight:600;margin-top:5px;color:var(--text);">${esc(inc.primary_root_cause)}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;">
+              <span>${esc(inc.status)}</span>
+              <span>S(c)=${Number(inc.confidence_score || 0).toFixed(2)}</span>
+            </div>
+          </div>
+        `).join("");
+
+        if (selectFirst && !activeIncidentId && data.incidents.length > 0) {
+          loadReport(data.incidents[0].incident_id);
+        }
+      } catch (e) {
+        toast("Failed to load incidents: " + e.message, true);
+      }
+    }
+
+    async function refreshAnomalies() {
+      try {
+        const data = await api("/api/rca/anomalies", { method: "GET" });
+        renderAnomalyChart(data.telemetry_series || []);
+        const list = document.getElementById("anomalyList");
+        const items = (data.anomalies || []).slice(0, 5);
+        if (!items.length) {
+          list.innerHTML = '<div style="color:var(--muted);">No anomalies detected yet.</div>';
+          return;
+        }
+        list.innerHTML = items.map((a) => `
+          <div style="padding:7px 9px;background:var(--bg);border:1px solid var(--border);border-radius:7px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <b style="color:#FCD34D;font-family:Consolas,monospace;">${esc(a.algorithm)}</b>
+              <span class="pill ${esc(a.severity)}">${esc(a.severity)}</span>
+            </div>
+            <div style="margin-top:3px;">${esc(a.message)}</div>
+          </div>
+        `).join("");
+      } catch (e) { }
+    }
+
+    function renderAnomalyChart(series) {
+      const svg = document.getElementById("anomalyChart");
+      if (!series.length) {
+        svg.innerHTML = '<text x="160" y="66" fill="#64748B" font-size="11" text-anchor="middle">Run Live RCA Scan to plot CPU %</text>';
+        return;
+      }
+      const w = 320, h = 125, pad = 18;
+      const pts = series.map((s, i) => {
+        const x = pad + (i / Math.max(1, series.length - 1)) * (w - pad * 2);
+        const y = h - pad - (Math.min(100, Math.max(0, s.cpu_percent || 0)) / 100) * (h - pad * 2);
+        return { x, y, val: s.cpu_percent || 0 };
+      });
+      const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const dots = pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.val >= 80 ? 4.5 : 2.8}" fill="${p.val >= 80 ? '#EF4444' : '#10B981'}" />`).join("");
+      svg.innerHTML = `
+        <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="rgba(239,68,68,0.28)" stroke-dasharray="3 3"/>
+        <text x="${pad}" y="12" fill="#94A3B8" font-size="9">CPU % (Red = Spike &ge; 80%)</text>
+        <polyline fill="none" stroke="#F59E0B" stroke-width="2" points="${poly}" />
+        ${dots}
+      `;
+    }
+
+    function renderDependencyGraph(graph) {
+      if (!graph || !graph.nodes || !graph.nodes.length) return "";
+      const layers = {};
+      graph.nodes.forEach((n) => {
+        const l = n.layer || 3;
+        (layers[l] = layers[l] || []).push(n);
+      });
+      const layerKeys = Object.keys(layers).map(Number).sort((a, b) => a - b);
+      const pos = {};
+      const w = 680, h = 200;
+      layerKeys.forEach((lk, li) => {
+        const colX = 65 + (li / Math.max(1, layerKeys.length - 1)) * (w - 130);
+        const nodes = layers[lk];
+        nodes.forEach((n, ni) => {
+          const y = (h / (nodes.length + 1)) * (ni + 1);
+          pos[n.id] = { x: colX, y };
+        });
+      });
+
+      const edgesSvg = (graph.edges || []).map((e) => {
+        const p1 = pos[e.source], p2 = pos[e.target];
+        if (!p1 || !p2) return "";
+        return `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="rgba(148,163,184,0.35)" stroke-width="1.4" />`;
+      }).join("");
+
+      const nodesSvg = graph.nodes.map((n) => {
+        const p = pos[n.id];
+        const fill = n.affected ? "rgba(239,68,68,0.22)" : "rgba(16,22,34,0.95)";
+        const stroke = n.affected ? "#EF4444" : "#F59E0B";
+        return `
+          <g>
+            <rect x="${p.x - 54}" y="${p.y - 14}" width="108" height="28" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="1.4" />
+            <text x="${p.x}" y="${p.y + 4}" fill="#F8FAFC" font-size="9.5" font-family="Consolas,monospace" text-anchor="middle">${esc(n.id)}</text>
+          </g>
+        `;
+      }).join("");
+
+      return `<svg class="graph-svg" viewBox="0 0 ${w} ${h}">${edgesSvg}${nodesSvg}</svg>`;
+    }
+
+    async function loadReport(incidentId) {
+      activeIncidentId = incidentId;
+      refreshIncidents(false);
+      let data;
+      try {
+        data = await api(`/api/rca/incidents/${encodeURIComponent(incidentId)}`, { method: "GET" });
+      } catch (e) {
+        toast("Could not load incident report: " + e.message, true);
+        return;
+      }
+      const r = data.report;
+      const top = (r.candidates && r.candidates[0]) || { breakdown: {} };
+      const bd = top.breakdown || {};
+      const statusClass = (r.status || "").toLowerCase().includes("verified resolved") ? "verified" : "status";
+
+      document.getElementById("reportContainer").innerHTML = `
+        <div class="hero-rca">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span class="hero-kicker">FIXMATE &ndash; Root Cause Analysis &bull; ${esc(r.incident_id)}</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="pill ${esc(r.severity)}">${esc(r.severity)} severity</span>
+              <span class="pill ${statusClass}">Status: ${esc(r.status)}</span>
+              <span class="pill ${esc(r.confidence_level)}">Confidence: ${esc(r.confidence_level)}</span>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:10px;text-transform:uppercase;letter-spacing:1px;">Most Likely Root Cause</div>
+          <div class="hero-title">${esc(r.most_likely_root_cause)}</div>
+          <p style="font-size:13px;color:#CBD5E1;"><b>Why selected:</b> ${esc(r.why_selected)}</p>
+          <p style="font-size:12px;color:var(--muted);margin-top:6px;">${esc(r.confidence_explanation)}</p>
+
+          <div class="score-bars">
+            <div class="score-box"><div class="k">T &bull; Temporal</div><div class="v" style="color:#F59E0B;">${Number(bd.T_temporal || 0).toFixed(2)}</div></div>
+            <div class="score-box"><div class="k">D &bull; Dependency</div><div class="v" style="color:#38BDF8;">${Number(bd.D_dependency || 0).toFixed(2)}</div></div>
+            <div class="score-box"><div class="k">E &bull; Evidence</div><div class="v" style="color:#10B981;">${Number(bd.E_evidence || 0).toFixed(2)}</div></div>
+            <div class="score-box"><div class="k">H &bull; Historical</div><div class="v" style="color:#E2E8F0;">${Number(bd.H_historical || 0).toFixed(2)}</div></div>
+            <div class="score-box"><div class="k">C &bull; Contradiction</div><div class="v" style="color:#EF4444;">-${Number(bd.C_contradiction || 0).toFixed(2)}</div></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="section-card">
+            <h3>1. Supporting Evidence</h3>
+            <ul class="clean">${(r.supporting_evidence || []).map((e) => `<li>${esc(e)}</li>`).join("") || "<li>No supporting evidence recorded.</li>"}</ul>
+          </div>
+          <div class="section-card">
+            <h3>Contradictory &amp; Missing Evidence</h3>
+            <div style="font-size:11px;color:#FCA5A5;margin-bottom:5px;font-weight:700;">CONTRADICTORY</div>
+            <ul class="clean warn" style="margin-bottom:10px;">${(r.contradictory_evidence || []).map((e) => `<li>${esc(e)}</li>`).join("") || "<li>None identified for leading candidate.</li>"}</ul>
+            <div style="font-size:11px;color:#7DD3FC;margin-bottom:5px;font-weight:700;">MISSING EVIDENCE</div>
+            <ul class="clean info">${(r.missing_evidence || []).map((e) => `<li>${esc(e)}</li>`).join("") || "<li>All core evidence channels present.</li>"}</ul>
+          </div>
+        </div>
+
+        <div class="section-card" style="margin-bottom:14px;">
+          <h3>2. Correlated Event Timeline (${(r.timeline || []).length} events &bull; ${esc(r.correlation_strategy)})</h3>
+          <div class="timeline">
+            ${(r.timeline || []).map((ev, idx) => `
+              <div class="tl-row">
+                <div class="tl-ts">${idx + 1}. ${esc(ev.timestamp)}</div>
+                <div class="tl-comp">${esc(ev.component)}</div>
+                <div>
+                  <span class="pill ${esc(ev.severity)}" style="margin-right:6px;">${esc(ev.event_type)}</span>
+                  <span>${esc(ev.message)}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="section-card">
+            <h3>3. Affected Components &amp; Dependency Graph</h3>
+            <div class="chips" style="margin-bottom:10px;">
+              ${(r.affected_components || []).map((c) => `<span class="chip">${esc(c)}</span>`).join("")}
+            </div>
+            ${renderDependencyGraph(r.dependency_graph)}
+          </div>
+          <div class="section-card">
+            <h3>4. Alternative Possible Causes</h3>
+            ${(r.alternative_causes || []).map((c) => `
+              <div class="cand-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <b>#${c.rank} ${esc(c.hypothesis)} (${esc(c.component)})</b>
+                  <span style="font-family:Consolas,monospace;color:#F59E0B;">S(c)=${Number(c.score).toFixed(3)}</span>
+                </div>
+                <div style="color:var(--muted);font-size:11.5px;margin-top:3px;"><b>Classification:</b> ${esc(c.classification)}</div>
+                <div style="color:#FCA5A5;font-size:12px;margin-top:3px;"><b>Limitation:</b> ${esc(c.limitation)}</div>
+              </div>
+            `).join("") || '<p style="font-size:12.5px;color:var(--muted);">No alternative candidates ranked for this incident.</p>'}
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="section-card">
+            <h3>5. Recommended Resolution &amp; Verification</h3>
+            <p style="font-size:13px;margin-bottom:8px;"><b>Resolution:</b> ${esc(r.recommended_resolution)}</p>
+            <p style="font-size:12.5px;color:#7DD3FC;margin-bottom:12px;"><b>Next diagnostic step:</b> ${esc(r.next_diagnostic_step)}</p>
+            <button class="btn jade" id="verifyIncBtn" onclick="verifyIncident('${esc(r.incident_id)}')">Run Post-Repair Verification</button>
+            ${(r.post_repair_verification || []).length ? `
+              <div style="margin-top:12px;">
+                ${r.post_repair_verification.map((vr) => `
+                  <div class="cand-card" style="border-left:3px solid ${vr.passed ? '#10B981' : '#EF4444'};">
+                    <b>${vr.passed ? 'PASS' : 'FAIL'} &mdash; ${esc(vr.check_name)}</b>
+                    <div style="font-size:12px;color:#CBD5E1;margin-top:2px;">${esc(vr.details)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
+          </div>
+
+          <div class="section-card">
+            <h3>6. AI-Assisted Explanation</h3>
+            ${r.ai_explanation ? `
+              <p style="font-size:13px;margin-bottom:8px;">${esc(r.ai_explanation.plain_english_summary)}</p>
+              <p style="font-size:12px;color:var(--muted);margin-bottom:8px;"><b>Dependency view:</b> ${esc(r.ai_explanation.dependency_explanation)}</p>
+              <div class="notice">${esc(r.ai_explanation.guardrail_notice)} (${esc(r.ai_explanation.provider)})</div>
+            ` : '<p style="font-size:12.5px;color:var(--muted);">No AI explanation generated yet.</p>'}
+            <div style="margin-top:12px;">
+              <button class="btn primary" id="explainAiBtn" onclick="explainWithAI('${esc(r.incident_id)}')">Generate AI Explanation</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function explainWithAI(id) {
+      const btn = document.getElementById("explainAiBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Generating..."; }
+      try {
+        toast("Generating AI explanation from evidence...");
+        await api(`/api/rca/incidents/${encodeURIComponent(id)}/explain`, { method: "POST", body: JSON.stringify({ use_llm: true }) });
+        await loadReport(id);
+        toast("AI explanation updated.");
+      } catch (e) {
+        toast("AI explanation failed: " + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Generate AI Explanation"; }
+      }
+    }
+
+    async function verifyIncident(id) {
+      const btn = document.getElementById("verifyIncBtn");
+      if (btn) { btn.disabled = true; btn.textContent = "Verifying..."; }
+      try {
+        toast("Running live verification probes...");
+        const res = await api(`/api/rca/incidents/${encodeURIComponent(id)}/verify`, { method: "POST", body: JSON.stringify({}) });
+        await refreshIncidents(false);
+        await loadReport(id);
+        toast("Verification complete: " + (res.status || "Done"));
+      } catch (e) {
+        toast("Verification failed: " + e.message, true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Run Post-Repair Verification"; }
+      }
+    }
+
+    (async () => {
+      await refreshOverview();
+      await refreshIncidents(true);
+      await refreshAnomalies();
+    })();
+  </script>
+</body>
+</html>

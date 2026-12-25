@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Environment
+.env
+.venv/
+.venv-build/
+venv/
+env/
+
+# Local backups & runtime state
+.phase*_backups/
+agent/keystore/
+agent/encrypted_incidents/
+agent/monitor_agent.lock
+
+# Logs & runtime files
+*.log
+execution_log.json
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Model / embedding caches
+sentence_transformers_cache/
+.cache/
+models/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Tauri Desktop build artifacts
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/src-tauri/binaries/

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>FIXMATE Mission Report — REP-20261219-061957-E74121</title>
+<style>
+body { font-family: 'Segoe UI', system-ui, sans-serif; background:#0B0F17; color:#F8FAFC; margin:0; padding:32px; line-height:1.55; }
+.wrap { max-width:960px; margin:0 auto; }
+.hdr { border-bottom:1px solid #1E293B; padding-bottom:16px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center; }
+.badge { padding:6px 14px; border-radius:999px; font-weight:700; font-size:12px; background:#10B98122; color:#10B981; border:1px solid #10B981; }
+h1 { margin:0; font-size:22px; color:#F59E0B; } h2 { font-size:15px; color:#F59E0B; text-transform:uppercase; letter-spacing:.06em; margin-top:24px; }
+.card { background:#101622; border:1px solid #1E293B; border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+.flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+.fnode { flex:1; min-width:140px; background:#0D121C; border:1px solid #F59E0B66; border-radius:8px; padding:8px 10px; font-size:12px; }
+.fnode strong { display:block; color:#F59E0B; font-size:10px; text-transform:uppercase; margin-bottom:3px; }
+.row { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.pill { font-size:11px; padding:2px 8px; border-radius:999px; background:#0D121C; border:1px solid #334155; color:#CBD5E1; }
+.muted { color:#94A3B8; font-size:13px; }
+code { background:#0D121C; color:#F59E0B; padding:2px 6px; border-radius:4px; font-size:12px; }
+pre { background:#0D121C; color:#CBD5E1; padding:10px; border-radius:6px; overflow:auto; font-size:12px; }
+</style></head><body><div class="wrap">
+<div class="hdr"><div><h1>FIXMATE AI — Mission &amp; Reasoning Report</h1>
+<div class="muted">REP-20261219-061957-E74121 · 2026-12-19T00:49:57Z · Duration: 62.07s · Confidence: 99%</div></div>
+<span class="badge">Resolved &amp; Verified</span></div>
+<div class="flow">
+  <div class="fnode"><strong>1. Symptom</strong>Bluetooth Icon is missing</div>
+  <div>&rarr;</div>
+  <div class="fnode"><strong>2. Evidence / Memory</strong>⚡ Memory Hit: Solved 3x before · 60% success (1.43ms)</div>
+  <div>&rarr;</div>
+  <div class="fnode"><strong>3. Root Cause</strong>The Realtek Bluetooth Adapter is disabled in Device Manager (CM_PROB_DISABLED with InstanceId USB\VID_0BDA&amp;PID_4853\00E04C000001), causing Bluetooth to be missing and unavailable.</div>
+  <div>&rarr;</div>
+  <div class="fnode"><strong>4. Hypotheses</strong>H1 (SOLVED)</div>
+  <div>&rarr;</div>
+  <div class="fnode"><strong>5. Outcome</strong>Resolved &amp; Verified</div>
+</div>
+<div class="card"><strong>User Request:</strong> Bluetooth Icon is missing<br>
+<strong>Executive Summary:</strong> FIXMATE diagnosed &#x27;The Realtek Bluetooth Adapter is disabled in Device Manager (CM_PROB_DISABLED with InstanceId USB\VID_0BDA&amp;PID_4853\00E04C000001), causing Bluetooth to be missing and unavailable.&#x27; and resolved it using H1: Enable Disabled Realtek Bluetooth Adapter. Resolved via H1 (Enable Disabled Realtek Bluetooth Adapter) and visually verified by opening Bluetooth Settings via Windows Search and toggling Bluetooth Off → On.<br>
+<strong>Root Cause &amp; Reasoning:</strong> [Self-Learning Fix Memory · Memory Hit: Solved 3x before · 60% success (1.43ms)] Live Windows diagnostic evidence shows that the primary Bluetooth adapter (&#x27;Realtek Bluetooth Adapter&#x27;) is explicitly disabled at the PnP driver level. Enabling this device via PowerShell will restore hardware functionality and bring back the Bluetooth icon.</div>
+<h2>Ranked Hypotheses</h2><div class="card">
+            <div class="row"><strong>H1: Enable Disabled Realtek Bluetooth Adapter</strong>
+            <span class="pill">SOLVED · SAFE_FIX_COMMAND</span></div>
+            <p class="muted">Memory Hit: Solved 3x before · 60% success (1.43ms) — Verified previously for &#x27;Bluetooth Icon is missing&#x27;.</p>
+            <code>Enable-PnpDevice -InstanceId &#x27;USB\VID_0BDA&amp;PID_4853\00E04C000001&#x27; -Confirm:$false</code>
+        </div>
+<h2>Step-by-Step Reasoning Timeline</h2><div class="card">
+            <div class="row"><strong>Step 1 · [H1] RUN_SAFE_FIX</strong>
+            <span class="pill">PASS · VERIFIED</span></div>
+            
+            <p><strong>Reasoning:</strong> Memory Hit: Solved 3x before · 60% success (1.43ms) — Verified previously for &#x27;Bluetooth Icon is missing&#x27;.</p>
+            <p><code>Enable-PnpDevice -InstanceId &#x27;USB\VID_0BDA&amp;PID_4853\00E04C000001&#x27; -Confirm:$false</code></p>
+            <p class="muted">﻿</p>
+        </div><div class="card">
+            <div class="row"><strong>Step 1 · [H1] VISUAL_VERIFY_FREEFALL</strong>
+            <span class="pill">PASS · VERIFIED</span></div>
+            <p><strong>Observe:</strong> Bluetooth adapter enabled; executed live keyboard + mouse visual verification.</p>
+            <p><strong>Reasoning:</strong> Confirmed Bluetooth Settings responds to live toggle Off -&gt; On and restores taskbar icon.</p>
+            <p><code>Windows Search → Bluetooth &amp; other devices settings → Toggle Bluetooth Off → On</code></p>
+            <p class="muted">log: runs\20261219-061922-1037ca.jsonl</p>
+        </div>
+<h2>Live Windows Diagnostic Evidence</h2><div class="card"><code>Get-PnpDevice -InstanceId &#x27;USB\VID_0BDA&amp;PID_4853\00E04C000001&#x27; | Select-Object Status,Problem</code>
+            <pre>Status          Problem
+------          -------
+Error  CM_PROB_DISABLED</pre></div><div class="card"><code>Get-PnpDevice -InstanceId &#x27;USB\VID_0BDA&amp;PID_4853\00E04C000001&#x27; | Select-Object Status,Problem</code>
+            <pre>Status      Problem
+------      -------
+OK     CM_PROB_NONE</pre></div>
+<h2>Recommended Next Steps</h2><div class="card"><ul><li>No further action needed — FIXMATE verified the fix. Export this report if you need an audit trail.</li></ul></div>
+</div></body></html>
